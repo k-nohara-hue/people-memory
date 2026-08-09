@@ -528,7 +528,7 @@ const FACE_OPTIONS = {
   glasses: {label:"メガネ", opts:["あり","なし"]},
 };
 
-const APP_VERSION = "v2.2"; // ← 更新するたびにここを変える
+const APP_VERSION = "v2.3"; // ← 更新するたびにここを変える
 const uid = () => Math.random().toString(36).slice(2,9);
 
 // ========================
@@ -641,14 +641,18 @@ const isoToDisplay = (iso) => {
 // 大分類（フォルダの上位カテゴリ）は削除しました（v2.2）
 let folders = [
   {id:"all",name:"すべて",icon:"👥",protected:true},
-  {id:"f1",name:"経営者協会",icon:"🏢"},
-  {id:"f2",name:"後継者塾",icon:"🌱"},
-  {id:"f3",name:"顧客・施主",icon:"⭐"},
-  {id:"f4",name:"協力会社",icon:"🔧"},
+  {id:"f1",name:"建設",icon:"🏗"},
+  {id:"f2",name:"設計",icon:"📐"},
+  {id:"f3",name:"不動産",icon:"🏠"},
+  {id:"f4",name:"行政",icon:"🏛"},
+  {id:"f5",name:"金融",icon:"💰"},
+  {id:"f6",name:"IT",icon:"💻"},
+  {id:"f7",name:"メディア",icon:"📰"},
+  {id:"f8",name:"その他",icon:"🌐"},
 ];
 let people = [
   {id:"p1",folderIds:["f1"],name:"田中 誠一",nameKana:"たなか せいいち",nameMemo:"たぬき顔で声がでかい建設部長",company:"沖縄建設工業 株式会社",title:"取締役 工事部長",dept:"工事部",tel:"090-1234-5678",email:"tanaka@oki-kensetsu.co.jp",photos:[],mainPhotoIdx:0,priority:"red",attributes:["経営者協会","協力会社","建設","飲み仲間"],personality:["strong","talkative","passionate"],face:{age:"50代",height:"高め",build:"がっちり",hair:"短髪",glasses:"なし",features:"太い眉毛、笑顔が印象的。声が大きい。"},history:[{id:uid(),date:"2026/06/10 14:30",event:"懇親会・飲み会",place:"那覇 居酒屋うりずん",memo:"施工スケジュール相談。家族は奥さんと子ども2人。"},{id:uid(),date:"2026/05/15 10:00",event:"商談",place:"那覇市役所 第3会議室",memo:"覚書調印式後に名刺交換。義理堅そうな印象。"}]},
-  {id:"p2",folderIds:["f3"],name:"宮里 かおる",nameKana:"みやさと かおる",nameMemo:"丸メガネの県庁担当者→宮里＝宮殿の守り人",company:"沖縄県 土木建築部",title:"主査",dept:"営繕班",tel:"098-866-2000",email:"miyasato@pref.okinawa.lg.jp",photos:[],mainPhotoIdx:0,priority:"yellow",attributes:["行政関係","発注者","行政"],personality:["careful","calm","serious","reserved"],face:{age:"40代",height:"普通",build:"普通",hair:"短髪",glasses:"あり",features:"書類を細かく確認するタイプ。"},history:[{id:uid(),date:"2026/06/01 09:00",event:"社内会議",place:"沖縄県庁 5F",memo:"設計変更の協議。7月再打合せ予定。"}]},
+  {id:"p2",folderIds:["f4"],name:"宮里 かおる",nameKana:"みやさと かおる",nameMemo:"丸メガネの県庁担当者→宮里＝宮殿の守り人",company:"沖縄県 土木建築部",title:"主査",dept:"営繕班",tel:"098-866-2000",email:"miyasato@pref.okinawa.lg.jp",photos:[],mainPhotoIdx:0,priority:"yellow",attributes:["行政関係","発注者","行政"],personality:["careful","calm","serious","reserved"],face:{age:"40代",height:"普通",build:"普通",hair:"短髪",glasses:"あり",features:"書類を細かく確認するタイプ。"},history:[{id:uid(),date:"2026/06/01 09:00",event:"社内会議",place:"沖縄県庁 5F",memo:"設計変更の協議。7月再打合せ予定。"}]},
 ];
 
 let activeFolderId = "all";
