@@ -320,7 +320,6 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
     <div class="search-bar">
       <input class="search-inp" id="search-inp" placeholder="名前・会社・覚え方で検索…" oninput="renderList()">
     </div>
-    <div class="folder-tabs" id="group-tabs" style="border-bottom:none;padding-bottom:2px;"></div>
     <div class="folder-tabs" id="folder-tabs"></div>
     <div class="person-cards" id="person-cards"></div>
     <div style="height:80px"></div>
@@ -344,10 +343,8 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
       <div class="mf"><label>ふりがな</label><input id="f-kana" placeholder="たなか せいいち"></div>
     </div>
     <div class="mf"><label>💡 名前の覚え方メモ</label><input id="f-memo" placeholder="例：たぬき顔で声がでかい"></div>
-    <div class="mfrow">
-      <div class="mf"><label>会社名</label><input id="f-company"></div>
-      <div class="mf"><label>フォルダ</label><select id="f-folder"></select></div>
-    </div>
+    <div class="mf"><label>会社名</label><input id="f-company"></div>
+    <div class="mf"><label>フォルダ（複数選択可）</label><div class="chip-group" id="f-folder-checks" style="display:flex;flex-wrap:wrap;gap:6px;"></div></div>
     <div class="mfrow">
       <div class="mf"><label>役職</label><input id="f-title"></div>
       <div class="mf"><label>部署</label><input id="f-dept"></div>
@@ -449,11 +446,6 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
     <div class="modal-title">📁 フォルダ管理</div>
     <div id="existing-folders"></div>
     <div class="msec" style="border-top:none;padding-top:0;margin-top:0">新規フォルダ</div>
-    <div class="mf"><label>大分類</label>
-      <select id="folder-group-select" style="width:100%;background:#0A1520;border:1px solid #1A2A3A;border-radius:8px;padding:10px 12px;color:#E0D8D0;font-size:14px;font-family:inherit;outline:none;">
-        <option value="">— 未分類 —</option>
-      </select>
-    </div>
     <div class="mf"><label>アイコン</label><div class="icon-grid" id="folder-icon-grid"></div></div>
     <div class="mf" style="margin-top:8px"><label>フォルダ名</label><input id="folder-name-inp" placeholder="例：後継者塾" style="width:100%;background:#0A1520;border:1px solid #1A2A3A;border-radius:8px;padding:10px 12px;color:#E0D8D0;font-size:14px;font-family:inherit;outline:none;"></div>
     <div class="mactions">
@@ -536,7 +528,7 @@ const FACE_OPTIONS = {
   glasses: {label:"メガネ", opts:["あり","なし"]},
 };
 
-const APP_VERSION = "v2.1"; // ← 更新するたびにここを変える
+const APP_VERSION = "v2.2"; // ← 更新するたびにここを変える
 const uid = () => Math.random().toString(36).slice(2,9);
 
 // ========================
@@ -646,28 +638,20 @@ const isoToDisplay = (iso) => {
   return `${parts[0]}/${parts[1]}/${parts[2]}`;
 };
 
-// 大分類（フォルダの上位カテゴリ）
-const FOLDER_GROUPS = [
-  {id:"g_kenchiku", name:"建築協会関連", icon:"🏛"},
-  {id:"g_mca",       name:"MCA関連",     icon:"🏢"},
-  {id:"g_cm",        name:"CM関連",       icon:"📐"},
-  {id:"g_kanren",    name:"関連業界",     icon:"🔗"},
-  {id:"g_other",     name:"他業界",       icon:"🌐"},
-];
+// 大分類（フォルダの上位カテゴリ）は削除しました（v2.2）
 let folders = [
   {id:"all",name:"すべて",icon:"👥",protected:true},
-  {id:"f1",name:"経営者協会",icon:"🏢",groupId:"g_kenchiku"},
-  {id:"f2",name:"後継者塾",icon:"🌱",groupId:"g_kenchiku"},
-  {id:"f3",name:"顧客・施主",icon:"⭐",groupId:"g_kanren"},
-  {id:"f4",name:"協力会社",icon:"🔧",groupId:"g_kanren"},
+  {id:"f1",name:"経営者協会",icon:"🏢"},
+  {id:"f2",name:"後継者塾",icon:"🌱"},
+  {id:"f3",name:"顧客・施主",icon:"⭐"},
+  {id:"f4",name:"協力会社",icon:"🔧"},
 ];
 let people = [
-  {id:"p1",folderId:"f1",name:"田中 誠一",nameKana:"たなか せいいち",nameMemo:"たぬき顔で声がでかい建設部長",company:"沖縄建設工業 株式会社",title:"取締役 工事部長",dept:"工事部",tel:"090-1234-5678",email:"tanaka@oki-kensetsu.co.jp",photos:[],mainPhotoIdx:0,priority:"red",attributes:["経営者協会","協力会社","建設","飲み仲間"],personality:["strong","talkative","passionate"],face:{age:"50代",height:"高め",build:"がっちり",hair:"短髪",glasses:"なし",features:"太い眉毛、笑顔が印象的。声が大きい。"},history:[{id:uid(),date:"2026/06/10 14:30",event:"懇親会・飲み会",place:"那覇 居酒屋うりずん",memo:"施工スケジュール相談。家族は奥さんと子ども2人。"},{id:uid(),date:"2026/05/15 10:00",event:"商談",place:"那覇市役所 第3会議室",memo:"覚書調印式後に名刺交換。義理堅そうな印象。"}]},
-  {id:"p2",folderId:"f3",name:"宮里 かおる",nameKana:"みやさと かおる",nameMemo:"丸メガネの県庁担当者→宮里＝宮殿の守り人",company:"沖縄県 土木建築部",title:"主査",dept:"営繕班",tel:"098-866-2000",email:"miyasato@pref.okinawa.lg.jp",photos:[],mainPhotoIdx:0,priority:"yellow",attributes:["行政関係","発注者","行政"],personality:["careful","calm","serious","reserved"],face:{age:"40代",height:"普通",build:"普通",hair:"短髪",glasses:"あり",features:"書類を細かく確認するタイプ。"},history:[{id:uid(),date:"2026/06/01 09:00",event:"社内会議",place:"沖縄県庁 5F",memo:"設計変更の協議。7月再打合せ予定。"}]},
+  {id:"p1",folderIds:["f1"],name:"田中 誠一",nameKana:"たなか せいいち",nameMemo:"たぬき顔で声がでかい建設部長",company:"沖縄建設工業 株式会社",title:"取締役 工事部長",dept:"工事部",tel:"090-1234-5678",email:"tanaka@oki-kensetsu.co.jp",photos:[],mainPhotoIdx:0,priority:"red",attributes:["経営者協会","協力会社","建設","飲み仲間"],personality:["strong","talkative","passionate"],face:{age:"50代",height:"高め",build:"がっちり",hair:"短髪",glasses:"なし",features:"太い眉毛、笑顔が印象的。声が大きい。"},history:[{id:uid(),date:"2026/06/10 14:30",event:"懇親会・飲み会",place:"那覇 居酒屋うりずん",memo:"施工スケジュール相談。家族は奥さんと子ども2人。"},{id:uid(),date:"2026/05/15 10:00",event:"商談",place:"那覇市役所 第3会議室",memo:"覚書調印式後に名刺交換。義理堅そうな印象。"}]},
+  {id:"p2",folderIds:["f3"],name:"宮里 かおる",nameKana:"みやさと かおる",nameMemo:"丸メガネの県庁担当者→宮里＝宮殿の守り人",company:"沖縄県 土木建築部",title:"主査",dept:"営繕班",tel:"098-866-2000",email:"miyasato@pref.okinawa.lg.jp",photos:[],mainPhotoIdx:0,priority:"yellow",attributes:["行政関係","発注者","行政"],personality:["careful","calm","serious","reserved"],face:{age:"40代",height:"普通",build:"普通",hair:"短髪",glasses:"あり",features:"書類を細かく確認するタイプ。"},history:[{id:uid(),date:"2026/06/01 09:00",event:"社内会議",place:"沖縄県庁 5F",memo:"設計変更の協議。7月再打合せ予定。"}]},
 ];
 
 let activeFolderId = "all";
-let activeGroupId = null; // 選択中の大分類（nullは全て）
 let selectedPersonId = null;
 let editingPersonId = null;
 let currentPhotoLabel = "顔写真";
@@ -777,39 +761,21 @@ function updateHdrSub(){
 // FOLDER TABS
 // ========================
 function renderFolderTabs(){
-  // 大分類タブ
-  const gEl=document.getElementById("group-tabs");
-  gEl.innerHTML="";
-  const allTab=document.createElement("div");
-  allTab.className="ftab"+(activeGroupId===null?" active":"");
-  allTab.textContent="🗂 大分類:すべて";
-  allTab.onclick=()=>{ activeGroupId=null; activeFolderId="all"; renderFolderTabs(); renderList(); };
-  gEl.appendChild(allTab);
-  FOLDER_GROUPS.forEach(g=>{
-    const cnt = folders.filter(f=>f.groupId===g.id).reduce((sum,f)=>sum+people.filter(p=>p.folderId===f.id).length,0);
-    const d=document.createElement("div");
-    d.className="ftab"+(activeGroupId===g.id?" active":"");
-    d.textContent=g.icon+" "+g.name+" ("+cnt+")";
-    d.onclick=()=>{ activeGroupId=g.id; activeFolderId="all"; renderFolderTabs(); renderList(); };
-    gEl.appendChild(d);
-  });
-
-  // フォルダタブ（選択中の大分類に属するフォルダのみ、大分類未選択なら全部）
   const el=document.getElementById("folder-tabs");
   el.innerHTML="";
-  const visibleFolders = folders.filter(f=>{
-    if(f.id==="all") return true;
-    if(activeGroupId===null) return true;
-    return f.groupId===activeGroupId;
-  });
-  visibleFolders.forEach(f=>{
-    const cnt=f.id==="all"?people.length:people.filter(p=>p.folderId===f.id).length;
+  folders.forEach(f=>{
+    const cnt=f.id==="all"?people.length:people.filter(p=>personInFolder(p,f.id)).length;
     const d=document.createElement("div");
     d.className="ftab"+(activeFolderId===f.id?" active":"");
     d.textContent=f.icon+" "+f.name+" ("+cnt+")";
     d.onclick=()=>{ activeFolderId=f.id; renderFolderTabs(); renderList(); };
     el.appendChild(d);
   });
+}
+// 人物があるフォルダに所属しているか判定（複数所属対応、旧folderIdとの互換あり）
+function personInFolder(p, folderId){
+  if(p.folderIds && Array.isArray(p.folderIds)) return p.folderIds.includes(folderId);
+  return p.folderId===folderId; // 旧データ互換
 }
 
 // ========================
@@ -818,7 +784,7 @@ function renderFolderTabs(){
 function renderList(){
   const q=document.getElementById("search-inp").value.toLowerCase();
   const filtered=people.filter(p=>{
-    const inF=activeFolderId==="all"||p.folderId===activeFolderId;
+    const inF=activeFolderId==="all"||personInFolder(p,activeFolderId);
     const inS=!q||[p.name,p.nameKana||"",p.nameMemo||"",p.company||"",...(p.attributes||[])].join(" ").toLowerCase().includes(q);
     return inF&&inS;
   });
@@ -1177,7 +1143,7 @@ function openNewPersonModal(){
   ["name","kana","memo","company","title","dept","tel","email"].forEach(k=>{
     const el=document.getElementById("f-"+k); if(el) el.value="";
   });
-  renderFolderSelect(null);
+  renderFolderSelect([]);
   document.getElementById("f-features").value="";
   document.getElementById("person-modal").classList.add("show");
 }
@@ -1193,42 +1159,30 @@ function openEditModal(){
   document.getElementById("f-dept").value=p.dept||"";
   document.getElementById("f-tel").value=p.tel||"";
   document.getElementById("f-email").value=p.email||"";
-  renderFolderSelect(p.folderId);
+  renderFolderSelect(p.folderIds || (p.folderId ? [p.folderId] : []));
   document.getElementById("f-features").value=(p.face&&p.face.features)||"";
   document.getElementById("person-modal").classList.add("show");
 }
-function renderFolderSelect(selected){
-  const sel=document.getElementById("f-folder");
-  sel.innerHTML=`<option value="">— なし —</option>`;
+function renderFolderSelect(selectedIds){
+  const el=document.getElementById("f-folder-checks");
   const customFolders=folders.filter(f=>!f.protected);
-  // 大分類ごとにグループ化
-  FOLDER_GROUPS.forEach(g=>{
-    const inGroup=customFolders.filter(f=>f.groupId===g.id);
-    if(!inGroup.length) return;
-    const og=document.createElement("optgroup");
-    og.label=g.icon+" "+g.name;
-    inGroup.forEach(f=>{
-      const o=document.createElement("option");
-      o.value=f.id; o.textContent=f.icon+" "+f.name;
-      if(f.id===selected) o.selected=true;
-      og.appendChild(o);
-    });
-    sel.appendChild(og);
-  });
-  // 未分類のフォルダ
-  const noGroup=customFolders.filter(f=>!f.groupId);
-  if(noGroup.length){
-    const og=document.createElement("optgroup");
-    og.label="未分類";
-    noGroup.forEach(f=>{
-      const o=document.createElement("option");
-      o.value=f.id; o.textContent=f.icon+" "+f.name;
-      if(f.id===selected) o.selected=true;
-      og.appendChild(o);
-    });
-    sel.appendChild(og);
+  const ids = selectedIds || [];
+  if(!customFolders.length){
+    el.innerHTML = `<span style="font-size:12px;color:#3A5A6A">フォルダがまだありません（一覧画面の📁から作成できます）</span>`;
+    return;
   }
+  el.innerHTML = customFolders.map(f=>{
+    const on = ids.includes(f.id);
+    return `<span class="chip${on?" on":""}" data-folder-id="${f.id}" onclick="toggleFolderCheck(this)">${f.icon} ${esc(f.name)}</span>`;
+  }).join("");
 }
+function toggleFolderCheck(el){
+  el.classList.toggle("on");
+}
+function getSelectedFolderIds(){
+  return Array.from(document.querySelectorAll('#f-folder-checks .chip.on')).map(el=>el.getAttribute("data-folder-id"));
+}
+
 function savePerson(){
   const name=document.getElementById("f-name").value.trim();
   if(!name){alert("名前を入力してください");return;}
@@ -1241,7 +1195,7 @@ function savePerson(){
     dept:document.getElementById("f-dept").value,
     tel:document.getElementById("f-tel").value,
     email:document.getElementById("f-email").value,
-    folderId:document.getElementById("f-folder").value||null,
+    folderIds:getSelectedFolderIds(),
   };
   if(editingPersonId){
     const p=people.find(x=>x.id===editingPersonId);
@@ -1268,7 +1222,6 @@ function showFolderModal(){
   selectedFolderIcon="📁";
   renderFolderIconGrid();
   renderExistingFolders();
-  renderFolderGroupSelect();
   document.getElementById("folder-name-inp").value="";
   document.getElementById("folder-modal").classList.add("show");
 }
@@ -1280,28 +1233,24 @@ function renderExistingFolders(){
   const el=document.getElementById("existing-folders");
   const custom=folders.filter(f=>!f.protected);
   if(!custom.length){el.innerHTML="";return;}
-  const groupName=(gid)=> FOLDER_GROUPS.find(g=>g.id===gid)?.name || "未分類";
   el.innerHTML=`<div class="msec" style="border-top:none;padding-top:0;margin-top:0">既存フォルダ</div>`+
-    custom.map(f=>`<div class="fold-existing"><span style="font-size:16px">${f.icon}</span><span>${esc(f.name)} <span style="color:#3A5A6A;font-size:10px">(${groupName(f.groupId)})</span></span><button class="fold-del-btn" onclick="deleteFolder('${f.id}')">🗑</button></div>`).join("");
-}
-function renderFolderGroupSelect(){
-  const sel=document.getElementById("folder-group-select");
-  sel.innerHTML=`<option value="">— 未分類 —</option>`+
-    FOLDER_GROUPS.map(g=>`<option value="${g.id}">${g.icon} ${g.name}</option>`).join("");
+    custom.map(f=>`<div class="fold-existing"><span style="font-size:16px">${f.icon}</span><span>${esc(f.name)}</span><button class="fold-del-btn" onclick="deleteFolder('${f.id}')">🗑</button></div>`).join("");
 }
 function createFolder(){
   const name=document.getElementById("folder-name-inp").value.trim();
   if(!name){alert("フォルダ名を入力してください");return;}
-  const groupId=document.getElementById("folder-group-select").value||null;
-  folders.push({id:uid(),name,icon:selectedFolderIcon,groupId});
+  folders.push({id:uid(),name,icon:selectedFolderIcon});
   saveData();
   renderFolderTabs(); renderExistingFolders();
   document.getElementById("folder-name-inp").value="";
 }
 function deleteFolder(id){
-  if(!confirm("フォルダを削除しますか？中の人物は「すべて」に移動します。"))return;
+  if(!confirm("フォルダを削除しますか？中の人物からもこのフォルダの所属が外れます。"))return;
   folders=folders.filter(f=>f.id!==id);
-  people.forEach(p=>{if(p.folderId===id)p.folderId=null;});
+  people.forEach(p=>{
+    if(p.folderIds) p.folderIds=p.folderIds.filter(fid=>fid!==id);
+    if(p.folderId===id) p.folderId=null; // 旧データ互換
+  });
   if(activeFolderId===id) activeFolderId="all";
   saveData();
   renderFolderTabs(); renderExistingFolders(); renderList();
@@ -1431,7 +1380,7 @@ function handleImportCSV(e){
           dept:get("部署").trim(),
           tel:get("電話").trim(),
           email:get("メール").trim(),
-          folderId:folderByName[get("フォルダ").trim()]||null,
+          folderIds:get("フォルダ").split(/／|\//).map(s=>s.trim()).filter(Boolean).map(n=>folderByName[n]).filter(Boolean),
           priority:priReverse[get("重要度").trim()]||"blue",
           attributes:get("属性").split(/／|\//).map(s=>s.trim()).filter(Boolean),
           personality:get("性格").split(/／|\//).map(s=>s.trim()).filter(Boolean).map(l=>pmReverse[l]||l),
@@ -1531,9 +1480,11 @@ function doExportCSV(){
   const rows=people.map(p=>{
     // 接触履歴を1セルにまとめる（日付｜場所｜メモ を改行区切り）
     const histText=(p.history||[]).map(h=>`${h.date}｜${h.event||""}｜${h.place||""}｜${h.memo||""}`).join(" ‖ ");
+    const foldersOfPerson = (p.folderIds && Array.isArray(p.folderIds)) ? p.folderIds : (p.folderId ? [p.folderId] : []);
+    const folderNames = foldersOfPerson.map(fid=>fm[fid]).filter(Boolean).join("／");
     return [
       p.name,p.nameKana||"",p.nameMemo||"",p.company||"",p.title||"",p.dept||"",p.tel||"",p.email||"",
-      fm[p.folderId]||"",PRI.find(x=>x.v===p.priority)?.label.replace(/🔴|🟡|🔵/g,"").trim()||"",
+      folderNames,PRI.find(x=>x.v===p.priority)?.label.replace(/🔴|🟡|🔵/g,"").trim()||"",
       (p.attributes||[]).join("／"),(p.personality||[]).map(i=>pm[i]||i).join("／"),
       p.face?.age||"",p.face?.height||"",p.face?.build||"",p.face?.hair||"",p.face?.glasses||"",p.face?.features||"",
       histText
