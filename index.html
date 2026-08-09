@@ -306,6 +306,7 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
     <div class="hdr-btns" id="hdr-btns-list">
       <button class="hbtn gold" onclick="showExportModal()">⬇</button>
       <button class="hbtn" onclick="showFolderModal()">📁</button>
+      <button class="hbtn" onclick="showSettingsModal()">⚙️</button>
       <button class="hbtn" onclick="lockApp()">🔒</button>
     </div>
     <div class="hdr-btns" id="hdr-btns-detail" style="display:none">
@@ -430,11 +431,34 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
   </div>
 </div>
 
+<div class="modal-ov" id="settings-modal">
+  <div class="modal-box">
+    <div class="modal-handle"></div>
+    <div class="modal-title">⚙️ 設定</div>
+
+    <div class="msec" style="border-top:none;padding-top:0;margin-top:0">パスコード変更</div>
+    <div class="mf"><label>現在のパスコード（4桁）</label><input type="password" inputmode="numeric" maxlength="4" id="set-cur-pass" placeholder="現在のパスコード"></div>
+    <div class="mf"><label>新しいパスコード（4桁）</label><input type="password" inputmode="numeric" maxlength="4" id="set-new-pass" placeholder="新しいパスコード"></div>
+    <div class="mf"><label>新しいパスコード（確認）</label><input type="password" inputmode="numeric" maxlength="4" id="set-new-pass2" placeholder="もう一度入力"></div>
+    <div id="settings-status" style="font-size:12px;text-align:center;padding:8px;display:none;border-radius:8px;margin-bottom:8px;"></div>
+    <button class="btn-s" style="width:100%" onclick="changePasscode()">パスコードを変更</button>
+
+    <div class="mactions">
+      <button class="btn-c" style="width:100%" onclick="closeModal('settings-modal')">閉じる</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // ========================
 // STATE
 // ========================
-const PASSCODE = "1234";
+function getPasscode(){
+  return localStorage.getItem('pm_passcode') || "1234"; // 初回はデフォルト1234
+}
+function setPasscode(newCode){
+  localStorage.setItem('pm_passcode', newCode);
+}
 const MAX_ATTEMPTS = 3;
 let attempts = 0;
 let pin = "";
@@ -628,7 +652,7 @@ function pressNum(n){
   currentPin+=n;
   updateDots();
   if(currentPin.length===4){
-    if(currentPin===PASSCODE){ unlockApp(); }
+    if(currentPin===getPasscode()){ unlockApp(); }
     else{
       attempts++;
       const rem=MAX_ATTEMPTS-attempts;
@@ -652,6 +676,48 @@ function lockApp(){
   document.getElementById("lock-err").textContent="";
   document.getElementById("lock").style.display="flex";
   document.getElementById("app").classList.remove("visible");
+}
+
+// ========================
+// 設定（パスコード変更）
+// ========================
+function showSettingsModal(){
+  document.getElementById("set-cur-pass").value="";
+  document.getElementById("set-new-pass").value="";
+  document.getElementById("set-new-pass2").value="";
+  document.getElementById("settings-status").style.display="none";
+  document.getElementById("settings-modal").classList.add("show");
+}
+function showSettingsStatus(msg, ok){
+  const el=document.getElementById("settings-status");
+  el.style.display="block";
+  el.style.color = ok ? "#4ACA88" : "#E05555";
+  el.style.background = ok ? "#0F2A1A" : "#2A0F0F";
+  el.textContent=msg;
+}
+function changePasscode(){
+  const cur=document.getElementById("set-cur-pass").value.trim();
+  const n1=document.getElementById("set-new-pass").value.trim();
+  const n2=document.getElementById("set-new-pass2").value.trim();
+
+  if(cur!==getPasscode()){
+    showSettingsStatus("現在のパスコードが違います",false);
+    return;
+  }
+  if(!/^\d{4}$/.test(n1)){
+    showSettingsStatus("新しいパスコードは4桁の数字で入力してください",false);
+    return;
+  }
+  if(n1!==n2){
+    showSettingsStatus("新しいパスコードが一致しません",false);
+    return;
+  }
+  setPasscode(n1);
+  showSettingsStatus("✓ パスコードを変更しました",true);
+  document.getElementById("set-cur-pass").value="";
+  document.getElementById("set-new-pass").value="";
+  document.getElementById("set-new-pass2").value="";
+  setTimeout(()=>closeModal("settings-modal"),1200);
 }
 
 // ========================
