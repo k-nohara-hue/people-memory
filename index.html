@@ -297,7 +297,7 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
   <!-- HEADER -->
   <div class="hdr" id="hdr">
     <div class="hdr-left">
-      <button class="back-btn" id="back-btn" onclick="showList()" style="display:none">‹</button>
+      <button class="back-btn" id="back-btn" onclick="history.back()" style="display:none">‹</button>
       <div>
         <div class="hdr-title" id="hdr-title">People Memory</div>
         <div class="hdr-sub" id="hdr-sub"></div>
@@ -320,6 +320,7 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
     <div class="search-bar">
       <input class="search-inp" id="search-inp" placeholder="名前・会社・覚え方で検索…" oninput="renderList()">
     </div>
+    <div class="folder-tabs" id="group-tabs" style="border-bottom:none;padding-bottom:2px;"></div>
     <div class="folder-tabs" id="folder-tabs"></div>
     <div class="person-cards" id="person-cards"></div>
     <div style="height:80px"></div>
@@ -401,11 +402,11 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
     <div style="font-size:11px;color:#5A7A8A;margin:16px 0 8px;font-weight:700;">▼ 読み込む（スプレッドシートから取り込み）</div>
     <div class="ex-opt" onclick="document.getElementById('import-csv-file').click()">
       <div class="ex-opt-t">📥 CSVを読み込み（スプレッドシートから）</div>
-      <div class="ex-opt-d">スプレッドシートで編集 → CSVダウンロード → ここで取り込み。既存データに追加されます。</div>
+      <div class="ex-opt-d">スプレッドシートで編集 → CSVダウンロード → ここで取り込み。追加/全部入れ替えを選べます。</div>
     </div>
     <div class="ex-opt" onclick="document.getElementById('import-json-file').click()">
       <div class="ex-opt-t">📥 JSONを読み込み（バックアップ復元）</div>
-      <div class="ex-opt-d">JSONバックアップから完全復元。現在のデータは置き換わります。</div>
+      <div class="ex-opt-d">JSONバックアップから復元。追加/全部入れ替えを選べます。</div>
     </div>
     <input type="file" id="import-csv-file" style="display:none" onchange="handleImportCSV(event)">
     <input type="file" id="import-json-file" style="display:none" onchange="handleImportJSON(event)">
@@ -416,12 +417,43 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
   </div>
 </div>
 
+<div class="modal-ov" id="import-mode-modal">
+  <div class="modal-box">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📥 読み込み方法を選択</div>
+    <div style="font-size:12px;color:#7A9AAA;margin-bottom:14px;line-height:1.6;" id="import-mode-filename"></div>
+
+    <div class="ex-opt" onclick="proceedImport('add')">
+      <div class="ex-opt-t">➕ 今のデータに追加する</div>
+      <div class="ex-opt-d">既存の人物データはそのまま残り、読み込んだ分が追加されます。</div>
+    </div>
+    <div class="ex-opt" onclick="confirmReplaceImport()">
+      <div class="ex-opt-t">🔄 全部入れ替える</div>
+      <div class="ex-opt-d">現在の登録データをすべて削除し、読み込んだ内容だけにします。元に戻せません。</div>
+    </div>
+
+    <div id="replace-warning" style="display:none;background:#2A1010;border:1px solid #E0555555;border-radius:10px;padding:14px;margin-top:10px;">
+      <div style="font-size:13px;color:#FF9090;font-weight:700;margin-bottom:8px;">⚠️ 先にバックアップを取ることを強くおすすめします</div>
+      <div style="font-size:12px;color:#E0B0B0;line-height:1.6;margin-bottom:12px;">全部入れ替えると、今登録されているデータ（写真含む）は失われます。念のため、先にバックアップを取ってから進めてください。</div>
+      <button class="btn-s" style="width:100%;margin-bottom:8px;" onclick="doExportJSON()">🗂 今すぐJSONでバックアップを取る</button>
+      <button class="btn-full" style="background:#E0555522;border:1px solid #E0555566;color:#FF9090;width:100%;" onclick="proceedImport('replace')">バックアップ済み。全部入れ替えて進める</button>
+    </div>
+
+    <button class="btn-c" style="width:100%;margin-top:12px" onclick="cancelImport()">キャンセル</button>
+  </div>
+</div>
+
 <div class="modal-ov" id="folder-modal">
   <div class="modal-box">
     <div class="modal-handle"></div>
     <div class="modal-title">📁 フォルダ管理</div>
     <div id="existing-folders"></div>
     <div class="msec" style="border-top:none;padding-top:0;margin-top:0">新規フォルダ</div>
+    <div class="mf"><label>大分類</label>
+      <select id="folder-group-select" style="width:100%;background:#0A1520;border:1px solid #1A2A3A;border-radius:8px;padding:10px 12px;color:#E0D8D0;font-size:14px;font-family:inherit;outline:none;">
+        <option value="">— 未分類 —</option>
+      </select>
+    </div>
     <div class="mf"><label>アイコン</label><div class="icon-grid" id="folder-icon-grid"></div></div>
     <div class="mf" style="margin-top:8px"><label>フォルダ名</label><input id="folder-name-inp" placeholder="例：後継者塾" style="width:100%;background:#0A1520;border:1px solid #1A2A3A;border-radius:8px;padding:10px 12px;color:#E0D8D0;font-size:14px;font-family:inherit;outline:none;"></div>
     <div class="mactions">
@@ -504,7 +536,7 @@ const FACE_OPTIONS = {
   glasses: {label:"メガネ", opts:["あり","なし"]},
 };
 
-const APP_VERSION = "v8"; // ← 更新するたびにここを変える
+const APP_VERSION = "v2.1"; // ← 更新するたびにここを変える
 const uid = () => Math.random().toString(36).slice(2,9);
 
 // ========================
@@ -614,12 +646,20 @@ const isoToDisplay = (iso) => {
   return `${parts[0]}/${parts[1]}/${parts[2]}`;
 };
 
+// 大分類（フォルダの上位カテゴリ）
+const FOLDER_GROUPS = [
+  {id:"g_kenchiku", name:"建築協会関連", icon:"🏛"},
+  {id:"g_mca",       name:"MCA関連",     icon:"🏢"},
+  {id:"g_cm",        name:"CM関連",       icon:"📐"},
+  {id:"g_kanren",    name:"関連業界",     icon:"🔗"},
+  {id:"g_other",     name:"他業界",       icon:"🌐"},
+];
 let folders = [
   {id:"all",name:"すべて",icon:"👥",protected:true},
-  {id:"f1",name:"経営者協会",icon:"🏢"},
-  {id:"f2",name:"後継者塾",icon:"🌱"},
-  {id:"f3",name:"顧客・施主",icon:"⭐"},
-  {id:"f4",name:"協力会社",icon:"🔧"},
+  {id:"f1",name:"経営者協会",icon:"🏢",groupId:"g_kenchiku"},
+  {id:"f2",name:"後継者塾",icon:"🌱",groupId:"g_kenchiku"},
+  {id:"f3",name:"顧客・施主",icon:"⭐",groupId:"g_kanren"},
+  {id:"f4",name:"協力会社",icon:"🔧",groupId:"g_kanren"},
 ];
 let people = [
   {id:"p1",folderId:"f1",name:"田中 誠一",nameKana:"たなか せいいち",nameMemo:"たぬき顔で声がでかい建設部長",company:"沖縄建設工業 株式会社",title:"取締役 工事部長",dept:"工事部",tel:"090-1234-5678",email:"tanaka@oki-kensetsu.co.jp",photos:[],mainPhotoIdx:0,priority:"red",attributes:["経営者協会","協力会社","建設","飲み仲間"],personality:["strong","talkative","passionate"],face:{age:"50代",height:"高め",build:"がっちり",hair:"短髪",glasses:"なし",features:"太い眉毛、笑顔が印象的。声が大きい。"},history:[{id:uid(),date:"2026/06/10 14:30",event:"懇親会・飲み会",place:"那覇 居酒屋うりずん",memo:"施工スケジュール相談。家族は奥さんと子ども2人。"},{id:uid(),date:"2026/05/15 10:00",event:"商談",place:"那覇市役所 第3会議室",memo:"覚書調印式後に名刺交換。義理堅そうな印象。"}]},
@@ -627,6 +667,7 @@ let people = [
 ];
 
 let activeFolderId = "all";
+let activeGroupId = null; // 選択中の大分類（nullは全て）
 let selectedPersonId = null;
 let editingPersonId = null;
 let currentPhotoLabel = "顔写真";
@@ -736,9 +777,32 @@ function updateHdrSub(){
 // FOLDER TABS
 // ========================
 function renderFolderTabs(){
+  // 大分類タブ
+  const gEl=document.getElementById("group-tabs");
+  gEl.innerHTML="";
+  const allTab=document.createElement("div");
+  allTab.className="ftab"+(activeGroupId===null?" active":"");
+  allTab.textContent="🗂 大分類:すべて";
+  allTab.onclick=()=>{ activeGroupId=null; activeFolderId="all"; renderFolderTabs(); renderList(); };
+  gEl.appendChild(allTab);
+  FOLDER_GROUPS.forEach(g=>{
+    const cnt = folders.filter(f=>f.groupId===g.id).reduce((sum,f)=>sum+people.filter(p=>p.folderId===f.id).length,0);
+    const d=document.createElement("div");
+    d.className="ftab"+(activeGroupId===g.id?" active":"");
+    d.textContent=g.icon+" "+g.name+" ("+cnt+")";
+    d.onclick=()=>{ activeGroupId=g.id; activeFolderId="all"; renderFolderTabs(); renderList(); };
+    gEl.appendChild(d);
+  });
+
+  // フォルダタブ（選択中の大分類に属するフォルダのみ、大分類未選択なら全部）
   const el=document.getElementById("folder-tabs");
   el.innerHTML="";
-  folders.forEach(f=>{
+  const visibleFolders = folders.filter(f=>{
+    if(f.id==="all") return true;
+    if(activeGroupId===null) return true;
+    return f.groupId===activeGroupId;
+  });
+  visibleFolders.forEach(f=>{
     const cnt=f.id==="all"?people.length:people.filter(p=>p.folderId===f.id).length;
     const d=document.createElement("div");
     d.className="ftab"+(activeFolderId===f.id?" active":"");
@@ -788,7 +852,7 @@ function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")
 // ========================
 // SHOW LIST / DETAIL
 // ========================
-function showList(){
+function showList(fromPopState){
   document.getElementById("list-view").style.display="flex";
   document.getElementById("detail-view").style.display="none";
   document.getElementById("back-btn").style.display="none";
@@ -799,9 +863,13 @@ function showList(){
   document.getElementById("hdr-sub").textContent=people.length+"名登録 ・ "+APP_VERSION;
   selectedPersonId=null;
   renderList();
+  // ブラウザ履歴：popstate経由でなければ新しい履歴を積む
+  if(!fromPopState){
+    history.pushState({view:"list"}, "", "#list");
+  }
 }
 
-function showDetail(id){
+function showDetail(id, fromPopState){
   selectedPersonId=id;
   const p=people.find(x=>x.id===id);
   if(!p) return;
@@ -815,7 +883,28 @@ function showDetail(id){
   document.getElementById("hdr-title").textContent=p.name;
   document.getElementById("hdr-sub").textContent=p.company||"";
   renderDetail(p);
+  if(!fromPopState){
+    history.pushState({view:"detail", id:id}, "", "#detail-"+id);
+  }
 }
+
+// ブラウザの戻る/進むボタンに対応
+window.addEventListener("popstate", (e)=>{
+  // モーダルが開いていれば、まずモーダルを閉じるだけにする
+  const openModal = document.querySelector(".modal-ov.show");
+  if(openModal){
+    openModal.classList.remove("show");
+    // 戻る操作でアプリが閉じないよう、履歴を1つ積み直す
+    history.pushState(e.state||{view:"list"}, "", location.hash);
+    return;
+  }
+  const state = e.state;
+  if(state && state.view==="detail" && state.id){
+    showDetail(state.id, true);
+  } else {
+    showList(true);
+  }
+});
 
 function renderDetail(p){
   const mp=p.photos[p.mainPhotoIdx];
@@ -1111,12 +1200,34 @@ function openEditModal(){
 function renderFolderSelect(selected){
   const sel=document.getElementById("f-folder");
   sel.innerHTML=`<option value="">— なし —</option>`;
-  folders.filter(f=>!f.protected).forEach(f=>{
-    const o=document.createElement("option");
-    o.value=f.id; o.textContent=f.icon+" "+f.name;
-    if(f.id===selected) o.selected=true;
-    sel.appendChild(o);
+  const customFolders=folders.filter(f=>!f.protected);
+  // 大分類ごとにグループ化
+  FOLDER_GROUPS.forEach(g=>{
+    const inGroup=customFolders.filter(f=>f.groupId===g.id);
+    if(!inGroup.length) return;
+    const og=document.createElement("optgroup");
+    og.label=g.icon+" "+g.name;
+    inGroup.forEach(f=>{
+      const o=document.createElement("option");
+      o.value=f.id; o.textContent=f.icon+" "+f.name;
+      if(f.id===selected) o.selected=true;
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
   });
+  // 未分類のフォルダ
+  const noGroup=customFolders.filter(f=>!f.groupId);
+  if(noGroup.length){
+    const og=document.createElement("optgroup");
+    og.label="未分類";
+    noGroup.forEach(f=>{
+      const o=document.createElement("option");
+      o.value=f.id; o.textContent=f.icon+" "+f.name;
+      if(f.id===selected) o.selected=true;
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
+  }
 }
 function savePerson(){
   const name=document.getElementById("f-name").value.trim();
@@ -1157,6 +1268,7 @@ function showFolderModal(){
   selectedFolderIcon="📁";
   renderFolderIconGrid();
   renderExistingFolders();
+  renderFolderGroupSelect();
   document.getElementById("folder-name-inp").value="";
   document.getElementById("folder-modal").classList.add("show");
 }
@@ -1168,13 +1280,21 @@ function renderExistingFolders(){
   const el=document.getElementById("existing-folders");
   const custom=folders.filter(f=>!f.protected);
   if(!custom.length){el.innerHTML="";return;}
+  const groupName=(gid)=> FOLDER_GROUPS.find(g=>g.id===gid)?.name || "未分類";
   el.innerHTML=`<div class="msec" style="border-top:none;padding-top:0;margin-top:0">既存フォルダ</div>`+
-    custom.map(f=>`<div class="fold-existing"><span style="font-size:16px">${f.icon}</span><span>${esc(f.name)}</span><button class="fold-del-btn" onclick="deleteFolder('${f.id}')">🗑</button></div>`).join("");
+    custom.map(f=>`<div class="fold-existing"><span style="font-size:16px">${f.icon}</span><span>${esc(f.name)} <span style="color:#3A5A6A;font-size:10px">(${groupName(f.groupId)})</span></span><button class="fold-del-btn" onclick="deleteFolder('${f.id}')">🗑</button></div>`).join("");
+}
+function renderFolderGroupSelect(){
+  const sel=document.getElementById("folder-group-select");
+  sel.innerHTML=`<option value="">— 未分類 —</option>`+
+    FOLDER_GROUPS.map(g=>`<option value="${g.id}">${g.icon} ${g.name}</option>`).join("");
 }
 function createFolder(){
   const name=document.getElementById("folder-name-inp").value.trim();
   if(!name){alert("フォルダ名を入力してください");return;}
-  folders.push({id:uid(),name,icon:selectedFolderIcon});
+  const groupId=document.getElementById("folder-group-select").value||null;
+  folders.push({id:uid(),name,icon:selectedFolderIcon,groupId});
+  saveData();
   renderFolderTabs(); renderExistingFolders();
   document.getElementById("folder-name-inp").value="";
 }
@@ -1183,6 +1303,7 @@ function deleteFolder(id){
   folders=folders.filter(f=>f.id!==id);
   people.forEach(p=>{if(p.folderId===id)p.folderId=null;});
   if(activeFolderId===id) activeFolderId="all";
+  saveData();
   renderFolderTabs(); renderExistingFolders(); renderList();
 }
 
@@ -1260,6 +1381,11 @@ function parseCSVLine(line){
   return result;
 }
 
+// ========================
+// インポート（追加 / 全部入れ替え を選べる）
+// ========================
+let _pendingImport = null; // {type:'csv'|'json', people:[...], folders:[...]（jsonのみ）}
+
 function handleImportCSV(e){
   const file=e.target.files[0];
   if(!file) return;
@@ -1280,13 +1406,12 @@ function handleImportCSV(e){
       const pmReverse=Object.fromEntries(PERS_OPTIONS.map(p=>[p.label,p.id]));
       const priReverse={"赤":"red","黄":"yellow","青":"blue","最重要":"red","重要":"yellow","通常":"blue"};
       const folderByName=Object.fromEntries(folders.map(f=>[f.name,f.id]));
-      let added=0;
+      const importedPeople=[];
       for(let i=1;i<rows.length;i++){
         const c=rows[i];
         const nameRaw=c[col("氏名")];
         if(!nameRaw||!nameRaw.trim()) continue;
         const get=(label)=> col(label)>=0 ? (c[col(label)]||"") : "";
-        // 接触履歴：区切り文字が変わっていても対応（‖ または 改行 で分割）
         const histRaw=get("接触履歴");
         let history=[];
         if(histRaw && histRaw.trim()){
@@ -1316,14 +1441,11 @@ function handleImportCSV(e){
           },
           photos:[], mainPhotoIdx:0, history
         };
-        people.unshift(person);
-        added++;
+        importedPeople.push(person);
       }
-      if(added===0){ showImportStatus("有効なデータがありませんでした（氏名列が空？）",false); return; }
-      saveData();
-      renderAll();
-      showImportStatus(`✓ ${added}名を読み込みました`,true);
-      setTimeout(()=>{ closeModal("export-modal"); showList(); },1500);
+      if(importedPeople.length===0){ showImportStatus("有効なデータがありませんでした（氏名列が空？）",false); return; }
+      _pendingImport = {type:"csv", people:importedPeople, folders:null};
+      openImportModeModal(file.name, importedPeople.length);
     }catch(err){
       showImportStatus("読み込みエラー: "+(err&&err.message?err.message:err),false);
     }
@@ -1336,31 +1458,70 @@ function handleImportCSV(e){
 function handleImportJSON(e){
   const file=e.target.files[0];
   if(!file) return;
-  if(!confirm("JSONを読み込むと現在のデータは置き換わります。よろしいですか？")){ e.target.value=""; return; }
   const reader=new FileReader();
   reader.onload=async ev=>{
     try{
       const data=JSON.parse(ev.target.result);
-      if(data.people) people=data.people;
-      if(data.folders) folders=data.folders;
-      // 写真をIndexedDBとキャッシュに復元
-      if(data.photos && Array.isArray(data.photos)){
-        photoCache={};
-        for(const item of data.photos){
-          await savePhotoBlob(item.id, item.data);
-          photoCache[item.id]=item.data;
-        }
-      }
-      saveData();
-      renderAll();
-      showImportStatus(`✓ ${people.length}名を復元しました`,true);
-      setTimeout(()=>{ closeModal("export-modal"); showList(); },1500);
+      if(!data.people){ showImportStatus("有効なJSONではありません（peopleが見つかりません）",false); return; }
+      _pendingImport = {type:"json", people:data.people, folders:data.folders||null, photos:data.photos||[]};
+      openImportModeModal(file.name, data.people.length);
     }catch(err){
       showImportStatus("読み込みエラー: "+err.message,false);
     }
   };
   reader.readAsText(file);
   e.target.value="";
+}
+
+// モード選択モーダルを開く
+function openImportModeModal(filename, count){
+  document.getElementById("import-mode-filename").textContent = `「${filename}」から ${count}件 のデータが見つかりました。`;
+  document.getElementById("replace-warning").style.display="none";
+  document.getElementById("import-mode-modal").classList.add("show");
+}
+function cancelImport(){
+  _pendingImport = null;
+  closeModal("import-mode-modal");
+}
+// 「全部入れ替える」を選んだ時、まず警告とバックアップ誘導を表示
+function confirmReplaceImport(){
+  document.getElementById("replace-warning").style.display="block";
+}
+// 実際にインポートを適用する（mode: 'add' or 'replace'）
+async function proceedImport(mode){
+  if(!_pendingImport) return;
+  const imp = _pendingImport;
+
+  if(mode==="replace"){
+    people = imp.people;
+    if(imp.folders) folders = imp.folders;
+  } else {
+    // 追加：既存データの先頭に足す
+    people = [...imp.people, ...people];
+    // フォルダはJSONの場合、名前が重複しないものだけ追加
+    if(imp.folders){
+      const existingNames = new Set(folders.map(f=>f.name));
+      imp.folders.forEach(f=>{
+        if(!existingNames.has(f.name)) folders.push(f);
+      });
+    }
+  }
+
+  // JSONの場合、写真もIndexedDBへ復元
+  if(imp.type==="json" && imp.photos && imp.photos.length){
+    for(const item of imp.photos){
+      await savePhotoBlob(item.id, item.data);
+      photoCache[item.id]=item.data;
+    }
+  }
+
+  saveData();
+  renderAll();
+  const modeLabel = mode==="replace" ? "全部入れ替え" : "追加";
+  showImportStatus(`✓ ${imp.people.length}件を読み込みました（${modeLabel}）`,true);
+  _pendingImport = null;
+  closeModal("import-mode-modal");
+  setTimeout(()=>{ closeModal("export-modal"); showList(); },1200);
 }
 
 function doExportCSV(){
@@ -1448,6 +1609,8 @@ function autoSave(){ saveData(); }
 
 // 初回ロード時にデータを復元
 loadData();
+// 初期のブラウザ履歴を設定（戻るボタン対応の起点）
+if(!history.state){ history.replaceState({view:"list"}, "", "#list"); }
 
 // 起動時：IndexedDBから全写真をキャッシュに読み込む
 (async function loadPhotosOnStart(){
