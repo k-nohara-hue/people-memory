@@ -297,7 +297,7 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
   <!-- HEADER -->
   <div class="hdr" id="hdr">
     <div class="hdr-left">
-      <button class="back-btn" id="back-btn" onclick="history.back()" style="display:none">‹</button>
+      <button class="back-btn" id="back-btn" onclick="goBack()" style="display:none">‹</button>
       <div>
         <div class="hdr-title" id="hdr-title">People Memory</div>
         <div class="hdr-sub" id="hdr-sub"></div>
@@ -317,6 +317,7 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
 
   <!-- LIST VIEW -->
   <div id="list-view">
+    <div id="pm-backup-banner" onclick="pmShareBackup()" style="display:none;margin:8px 12px 0;padding:10px 12px;border:1px solid #C8A96E66;background:#1A1608;border-radius:10px;font-size:12px;color:#E8D3A0;cursor:pointer"></div>
     <div class="search-bar">
       <input class="search-inp" id="search-inp" placeholder="名前・会社・覚え方で検索…" oninput="renderList()">
     </div>
@@ -386,7 +387,14 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
     <div class="modal-handle"></div>
     <div class="modal-title">📤 エクスポート / インポート</div>
 
-    <div style="font-size:11px;color:#5A7A8A;margin-bottom:8px;font-weight:700;">▼ 書き出す（バックアップ・スプレッドシート用）</div>
+    <div style="font-size:11px;color:#5A7A8A;margin-bottom:8px;font-weight:700;">▼ スマホの外に保存する</div>
+    <div class="ex-opt" onclick="pmShareBackup()" style="border-color:#C8A96E">
+      <div class="ex-opt-t">☁️ Googleドライブへバックアップ（おすすめ）</div>
+      <div class="ex-opt-d">写真を含む全データを保存します。表示された共有先から「ドライブ」を選んでください。</div>
+      <div class="ex-opt-d" id="pm-last-backup" style="margin-top:6px;color:#C8A96E"></div>
+    </div>
+
+    <div style="font-size:11px;color:#5A7A8A;margin:16px 0 8px;font-weight:700;">▼ 書き出す（バックアップ・スプレッドシート用）</div>
     <div class="ex-opt" onclick="doExportCSV()">
       <div class="ex-opt-t">📊 CSVで書き出し（スプレッドシート用）</div>
       <div class="ex-opt-d">全データをCSVで保存。Googleスプレッドシートで開いて編集できます。</div>
@@ -528,7 +536,7 @@ const FACE_OPTIONS = {
   glasses: {label:"メガネ", opts:["あり","なし"]},
 };
 
-const APP_VERSION = "v2.3"; // ← 更新するたびにここを変える
+const APP_VERSION = "v2.5"; // ← 更新するたびにここを変える
 const uid = () => Math.random().toString(36).slice(2,9);
 
 // ========================
@@ -834,9 +842,6 @@ function showList(fromPopState){
   selectedPersonId=null;
   renderList();
   // ブラウザ履歴：popstate経由でなければ新しい履歴を積む
-  if(!fromPopState){
-    history.pushState({view:"list"}, "", "#list");
-  }
 }
 
 function showDetail(id, fromPopState){
@@ -853,28 +858,8 @@ function showDetail(id, fromPopState){
   document.getElementById("hdr-title").textContent=p.name;
   document.getElementById("hdr-sub").textContent=p.company||"";
   renderDetail(p);
-  if(!fromPopState){
-    history.pushState({view:"detail", id:id}, "", "#detail-"+id);
-  }
 }
 
-// ブラウザの戻る/進むボタンに対応
-window.addEventListener("popstate", (e)=>{
-  // モーダルが開いていれば、まずモーダルを閉じるだけにする
-  const openModal = document.querySelector(".modal-ov.show");
-  if(openModal){
-    openModal.classList.remove("show");
-    // 戻る操作でアプリが閉じないよう、履歴を1つ積み直す
-    history.pushState(e.state||{view:"list"}, "", location.hash);
-    return;
-  }
-  const state = e.state;
-  if(state && state.view==="detail" && state.id){
-    showDetail(state.id, true);
-  } else {
-    showList(true);
-  }
-});
 
 function renderDetail(p){
   const mp=p.photos[p.mainPhotoIdx];
@@ -1509,7 +1494,7 @@ function doExportCSV(){
 // ========================
 function closeModal(id){ document.getElementById(id).classList.remove("show"); }
 document.querySelectorAll(".modal-ov").forEach(ov=>{
-  ov.addEventListener("click",e=>{ if(e.target===ov) ov.classList.remove("show"); });
+  ov.addEventListener("click",e=>{ if(e.target===ov) closeModal(ov.id); });
 });
 
 // ========================
@@ -1565,7 +1550,7 @@ function autoSave(){ saveData(); }
 // 初回ロード時にデータを復元
 loadData();
 // 初期のブラウザ履歴を設定（戻るボタン対応の起点）
-if(!history.state){ history.replaceState({view:"list"}, "", "#list"); }
+
 
 // 起動時：IndexedDBから全写真をキャッシュに読み込む
 (async function loadPhotosOnStart(){
@@ -1580,6 +1565,179 @@ if(!history.state){ history.replaceState({view:"list"}, "", "#list"); }
     }
   }catch(e){ console.warn("写真読み込みエラー:", e); }
 })();
+
+// ========================
+// 戻るボタン対策（v2.4）
+// 履歴の一番上に「受け止め用」の1段を常に置き、端末の「戻る」はアプリ内で処理する
+//  ・画面が開いている → 閉じる（入力途中なら確認）
+//  ・詳細画面 → 一覧へ（入力途中なら確認）
+//  ・一覧画面 → 「終了しますか？」と確認
+// ========================
+const PM_NAV={trap:false,exiting:false,saving:false,personSnap:"",detailSnap:""};
+function pmIsLocked(){ return document.getElementById("lock").style.display!=="none"; }
+function pmPushTrap(){ history.pushState({pm:"trap"},"",location.pathname+location.search); PM_NAV.trap=true; }
+function pmFormSnap(root){
+  if(!root) return "";
+  const v=[...root.querySelectorAll("input,textarea,select")].filter(e=>e.type!=="file").map(e=>e.id+"="+e.value);
+  const c=[...root.querySelectorAll(".chip.on")].map(e=>e.getAttribute("data-folder-id")||e.textContent);
+  return JSON.stringify([v,c]);
+}
+function pmPersonDirty(){ return document.getElementById("person-modal").classList.contains("show") && pmFormSnap(document.getElementById("person-modal"))!==PM_NAV.personSnap; }
+function pmDetailDirty(){ return document.getElementById("detail-view").style.display!=="none" && pmFormSnap(document.getElementById("dv-inner"))!==PM_NAV.detailSnap; }
+
+// 確認ダイアログ（アプリの見た目に合わせたもの）
+function pmConfirm(msg, okLabel, cancelLabel, danger){
+  return new Promise(res=>{
+    let ov=document.getElementById("pm-confirm");
+    if(!ov){
+      ov=document.createElement("div"); ov.id="pm-confirm";
+      ov.style.cssText="position:fixed;inset:0;background:#000000BB;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px";
+      ov.innerHTML='<div style="background:#101E2D;border:1px solid #1E2E3E;border-radius:18px;width:min(360px,92vw);padding:22px 18px 18px">'+
+        '<div id="pm-confirm-msg" style="font-size:15px;line-height:1.7;white-space:pre-line;margin-bottom:18px"></div>'+
+        '<div style="display:flex;gap:10px"><button class="btn-c" id="pm-confirm-no"></button><button class="btn-s" id="pm-confirm-ok"></button></div></div>';
+      document.body.appendChild(ov);
+    }
+    document.getElementById("pm-confirm-msg").textContent=msg;
+    const ok=document.getElementById("pm-confirm-ok"), no=document.getElementById("pm-confirm-no");
+    ok.textContent=okLabel; no.textContent=cancelLabel;
+    ok.style.background=danger?"#E05555":""; ok.style.color=danger?"#FFFFFF":"";
+    ov.style.display="flex";
+    const done=v=>{ ov.style.display="none"; ok.onclick=no.onclick=ov.onclick=null; PM_NAV.dialogDone=null; res(v); };
+    PM_NAV.dialogDone=done;
+    ok.onclick=()=>done(true); no.onclick=()=>done(false);
+    ov.onclick=e=>{ if(e.target===ov) done(false); };
+  });
+}
+function pmDialogOpen(){ const d=document.getElementById("pm-confirm"); return d && d.style.display!=="none"; }
+
+// モーダルを閉じる（入力途中の確認つき）
+const _pmCloseModalRaw=function(id){ document.getElementById(id).classList.remove("show"); };
+async function closeModal(id){
+  if(id==="person-modal" && !PM_NAV.saving && pmPersonDirty()){
+    const ok=await pmConfirm("入力した内容が保存されていません。\n破棄して閉じますか？","破棄して閉じる","編集を続ける",true);
+    if(!ok) return false;
+  }
+  _pmCloseModalRaw(id); return true;
+}
+// 登録・編集画面を開いたときの状態を記録
+["openNewPersonModal","openEditModal"].forEach(n=>{
+  const f=window[n]; window[n]=function(){ const r=f.apply(this,arguments); PM_NAV.personSnap=pmFormSnap(document.getElementById("person-modal")); return r; };
+});
+// 保存時は確認しない
+(function(){ const f=window.savePerson; window.savePerson=function(){ PM_NAV.saving=true; try{ return f.apply(this,arguments); } finally{ PM_NAV.saving=false; } }; })();
+// 詳細画面を描き直したときの状態を記録（記録欄・メモ欄の入力途中を検知するため）
+(function(){ const f=window.renderDetail; window.renderDetail=function(){ const r=f.apply(this,arguments); PM_NAV.detailSnap=pmFormSnap(document.getElementById("dv-inner")); return r; }; })();
+
+// 「戻る」1回ぶんの処理
+async function goBack(){
+  if(pmDialogOpen()){ PM_NAV.dialogDone && PM_NAV.dialogDone(false); return; }
+  const open=[...document.querySelectorAll(".modal-ov.show")].pop();
+  if(open){ await closeModal(open.id); return; }
+  if(document.getElementById("detail-view").style.display!=="none"){
+    if(pmDetailDirty()){
+      const ok=await pmConfirm("記録やメモの入力が保存されていません。\n破棄して一覧に戻りますか？","破棄して戻る","入力を続ける",true);
+      if(!ok) return;
+    }
+    showList(); return;
+  }
+  await pmAskExit();
+}
+async function pmAskExit(){
+  const ok=await pmConfirm("People Memory を終了しますか？","終了する","続ける",false);
+  if(!ok) return;
+  PM_NAV.exiting=true;
+  lockApp();                 // 終了できない環境でも、少なくともロックはかける
+  history.go(-1);            // 受け止め用の1段を抜けて、アプリを閉じる
+}
+
+window.addEventListener("popstate",()=>{
+  PM_NAV.trap=false;
+  if(PM_NAV.exiting || pmIsLocked()){
+    // ロック中・終了中は、そのままアプリの外へ戻る（ホーム画面アプリでは、ここで閉じる）
+    if(!PM_NAV.leaving){ PM_NAV.leaving=true; history.go(-1); }
+    return;
+  }
+  pmPushTrap();              // すぐ積み直して、アプリが閉じないようにする
+  goBack();
+});
+// 起動時：URL末尾の古い #list / #detail を外して、受け止め用の1段を置く
+history.replaceState({pm:"base"},"",location.pathname+location.search);
+(function(){ const f=window.unlockApp; window.unlockApp=function(){ const r=f.apply(this,arguments); PM_NAV.exiting=false; PM_NAV.leaving=false; if(!PM_NAV.trap) pmPushTrap(); return r; }; })();
+// ロック後に再開したとき用
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && PM_NAV.exiting && !pmIsLocked()){ PM_NAV.exiting=false; } });
+// 入力途中でタブを閉じる・再読み込みするときはブラウザの確認を出す
+window.addEventListener("beforeunload",e=>{ if(pmPersonDirty()||pmDetailDirty()){ e.preventDefault(); e.returnValue=""; } });
+
+// ========================
+// Googleドライブへのバックアップ（v2.5）
+// スマホの共有画面を使って、JSONバックアップをドライブなどスマホの外に保存する
+// ========================
+const PM_BACKUP_KEY="pm_last_backup";
+const PM_BACKUP_REMIND_DAYS=7;   // これ以上あいたら一覧の上で知らせる
+function pmLastBackup(){ try{ const v=localStorage.getItem(PM_BACKUP_KEY); return v?new Date(v):null; }catch(e){ return null; } }
+function pmMarkBackup(){ try{ localStorage.setItem(PM_BACKUP_KEY,new Date().toISOString()); }catch(e){} pmUpdateBackupInfo(); }
+function pmDaysSince(d){ return Math.floor((Date.now()-d.getTime())/86400000); }
+function pmFmtDate(d){ return d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
+function pmUpdateBackupInfo(){
+  const last=pmLastBackup();
+  const info=document.getElementById("pm-last-backup");
+  if(info) info.textContent=last?("前回のバックアップ："+pmFmtDate(last)+"（"+(pmDaysSince(last)===0?"今日":pmDaysSince(last)+"日前")+"）"):"まだスマホの外にバックアップしていません";
+  const bn=document.getElementById("pm-backup-banner");
+  if(!bn) return;
+  const need=people.length>0 && (!last || pmDaysSince(last)>=PM_BACKUP_REMIND_DAYS);
+  bn.style.display=need?"block":"none";
+  if(need) bn.textContent=last?("☁️ 前回のバックアップから"+pmDaysSince(last)+"日たちました。タップしてドライブへ保存"):"☁️ まだスマホの外にバックアップがありません。タップしてドライブへ保存";
+}
+async function pmBuildBackupFile(){
+  let allPhotos=[];
+  try{ allPhotos=await getAllPhotos(); }catch(e){ console.warn(e); }
+  const text=JSON.stringify({exported:new Date().toISOString(),app:"People Memory",version:APP_VERSION,folders,people,photos:allPhotos});
+  const base="people-memory-backup-"+fileStamp();
+  // .json のまま共有できる端末はそのまま、できない端末は .txt として共有（中身は同じ。読み込みもそのままできる）
+  let f=new File([text],base+".json",{type:"application/json"});
+  if(navigator.canShare && !navigator.canShare({files:[f]})) f=new File([text],base+".json.txt",{type:"text/plain"});
+  return f;
+}
+async function pmShareBackup(){
+  if(!people.length){ alert("まだデータがありません"); return; }
+  let file;
+  try{ file=await pmBuildBackupFile(); }catch(e){ alert("バックアップの作成に失敗しました："+e.message); return; }
+  const canShare=navigator.share && navigator.canShare && navigator.canShare({files:[file]});
+  if(!canShare){
+    // 共有画面が使えない環境（PCのブラウザなど）はダウンロードで保存
+    const a=document.createElement("a"); a.href=URL.createObjectURL(file); a.download=file.name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    pmMarkBackup();
+    alert("この端末では共有画面が使えないため、ファイルとしてダウンロードしました。\nダウンロードしたファイルをGoogleドライブに入れてください。");
+    return;
+  }
+  const doShare=async()=>{
+    try{
+      await navigator.share({files:[file],title:"People Memory バックアップ"});
+      pmMarkBackup();
+      pmToastBackup();
+    }catch(e){
+      if(e.name==="AbortError") return;        // 自分でやめた
+      if(e.name==="NotAllowedError"){          // 準備に時間がかかり、もう一度タップが必要
+        if(await pmConfirm("バックアップの準備ができました。\n保存先を選びます。","保存先を選ぶ","やめる",false)) doShare();
+        return;
+      }
+      alert("共有できませんでした："+e.message);
+    }
+  };
+  await doShare();
+}
+function pmToastBackup(){
+  const t=document.createElement("div");
+  t.textContent="✅ バックアップを渡しました（ドライブに保存されたか、ドライブ側で確認してください）";
+  t.style.cssText="position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0F2A1A;color:#4ACA88;border:1px solid #4ACA8855;padding:10px 14px;border-radius:10px;font-size:12px;z-index:10001;width:min(360px,90vw);text-align:center";
+  document.body.appendChild(t); setTimeout(()=>t.remove(),4000);
+}
+// 従来のJSON書き出しでも「前回のバックアップ」を更新
+(function(){ const f=window.doExportJSON; window.doExportJSON=async function(){ const r=await f.apply(this,arguments); pmMarkBackup(); return r; }; })();
+// 一覧の描画・エクスポート画面を開くたびに表示を更新
+(function(){ const f=window.renderList; window.renderList=function(){ const r=f.apply(this,arguments); pmUpdateBackupInfo(); return r; }; })();
+(function(){ const f=window.showExportModal; window.showExportModal=function(){ const r=f.apply(this,arguments); pmUpdateBackupInfo(); return r; }; })();
 </script>
 </body>
 </html>
