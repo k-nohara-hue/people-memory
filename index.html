@@ -390,7 +390,7 @@ html,body{height:100%;background:#0A1520;color:#FFFFFF;font-family:'Noto Sans JP
     <div style="font-size:11px;color:#5A7A8A;margin-bottom:8px;font-weight:700;">▼ スマホの外に保存する</div>
     <div class="ex-opt" onclick="pmShareBackup()" style="border-color:#C8A96E">
       <div class="ex-opt-t">☁️ Googleドライブへバックアップ（おすすめ）</div>
-      <div class="ex-opt-d">写真を含む全データを保存します。表示された共有先から「ドライブ」を選んでください。</div>
+      <div class="ex-opt-d">写真を含む全データをファイルで保存します。そのあと、ドライブアプリの「＋」→「アップロード」でそのファイルを選んでください。</div>
       <div class="ex-opt-d" id="pm-last-backup" style="margin-top:6px;color:#C8A96E"></div>
     </div>
 
@@ -536,7 +536,7 @@ const FACE_OPTIONS = {
   glasses: {label:"メガネ", opts:["あり","なし"]},
 };
 
-const APP_VERSION = "v2.5"; // ← 更新するたびにここを変える
+const APP_VERSION = "v2.6"; // ← 更新するたびにここを変える
 const uid = () => Math.random().toString(36).slice(2,9);
 
 // ========================
@@ -1688,50 +1688,24 @@ function pmUpdateBackupInfo(){
   bn.style.display=need?"block":"none";
   if(need) bn.textContent=last?("☁️ 前回のバックアップから"+pmDaysSince(last)+"日たちました。タップしてドライブへ保存"):"☁️ まだスマホの外にバックアップがありません。タップしてドライブへ保存";
 }
-async function pmBuildBackupFile(){
-  let allPhotos=[];
-  try{ allPhotos=await getAllPhotos(); }catch(e){ console.warn(e); }
-  const text=JSON.stringify({exported:new Date().toISOString(),app:"People Memory",version:APP_VERSION,folders,people,photos:allPhotos});
-  const base="people-memory-backup-"+fileStamp();
-  // .json のまま共有できる端末はそのまま、できない端末は .txt として共有（中身は同じ。読み込みもそのままできる）
-  let f=new File([text],base+".json",{type:"application/json"});
-  if(navigator.canShare && !navigator.canShare({files:[f]})) f=new File([text],base+".json.txt",{type:"text/plain"});
-  return f;
-}
 async function pmShareBackup(){
+  // v2.6：共有画面経由だとドライブの保存画面で止まる端末があるため、
+  // ファイルをダウンロードしてから、ドライブアプリでアップロードしてもらう方式に変更
   if(!people.length){ alert("まだデータがありません"); return; }
-  let file;
-  try{ file=await pmBuildBackupFile(); }catch(e){ alert("バックアップの作成に失敗しました："+e.message); return; }
-  const canShare=navigator.share && navigator.canShare && navigator.canShare({files:[file]});
-  if(!canShare){
-    // 共有画面が使えない環境（PCのブラウザなど）はダウンロードで保存
-    const a=document.createElement("a"); a.href=URL.createObjectURL(file); a.download=file.name;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    pmMarkBackup();
-    alert("この端末では共有画面が使えないため、ファイルとしてダウンロードしました。\nダウンロードしたファイルをGoogleドライブに入れてください。");
-    return;
-  }
-  const doShare=async()=>{
-    try{
-      await navigator.share({files:[file],title:"People Memory バックアップ"});
-      pmMarkBackup();
-      pmToastBackup();
-    }catch(e){
-      if(e.name==="AbortError") return;        // 自分でやめた
-      if(e.name==="NotAllowedError"){          // 準備に時間がかかり、もう一度タップが必要
-        if(await pmConfirm("バックアップの準備ができました。\n保存先を選びます。","保存先を選ぶ","やめる",false)) doShare();
-        return;
-      }
-      alert("共有できませんでした："+e.message);
-    }
-  };
-  await doShare();
-}
-function pmToastBackup(){
-  const t=document.createElement("div");
-  t.textContent="✅ バックアップを渡しました（ドライブに保存されたか、ドライブ側で確認してください）";
-  t.style.cssText="position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0F2A1A;color:#4ACA88;border:1px solid #4ACA8855;padding:10px 14px;border-radius:10px;font-size:12px;z-index:10001;width:min(360px,90vw);text-align:center";
-  document.body.appendChild(t); setTimeout(()=>t.remove(),4000);
+  let text;
+  try{
+    let allPhotos=[];
+    try{ allPhotos=await getAllPhotos(); }catch(e){ console.warn(e); }
+    text=JSON.stringify({exported:new Date().toISOString(),app:"People Memory",version:APP_VERSION,folders,people,photos:allPhotos});
+  }catch(e){ alert("バックアップの作成に失敗しました："+e.message); return; }
+  const name="people-memory-backup-"+fileStamp()+".json";
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+  a.download=name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  pmMarkBackup();
+  closeModal("export-modal");
+  await pmConfirm("① スマホの「ダウンロード」に保存しました。\n　"+name+"\n\n② 次に、Googleドライブのアプリを開いて\n　右下の「＋」→「アップロード」\n　→ 上のファイルを選んでください。\n\n※ ドライブに入れるまでが、スマホの外へのバックアップです。","わかった","閉じる",false);
 }
 // 従来のJSON書き出しでも「前回のバックアップ」を更新
 (function(){ const f=window.doExportJSON; window.doExportJSON=async function(){ const r=await f.apply(this,arguments); pmMarkBackup(); return r; }; })();
